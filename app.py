@@ -1,0 +1,56 @@
+from flask import Flask, request, jsonify
+from services.menu_service import create_menu, get_menu, update_menu, delete_menu
+from services.publisher import publish_menu
+
+app = Flask(__name__)
+
+
+@app.post("/menus")
+def create():
+    data = request.get_json()
+    try:
+        menu_id = create_menu(data)
+        return jsonify({"menu_id": menu_id}), 201
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+
+
+@app.get("/menus/<menu_id>")
+def retrieve(menu_id):
+    menu = get_menu(menu_id)
+    if not menu:
+        return jsonify({"error": "Not found"}), 404
+    return jsonify(menu)
+
+
+@app.put("/menus/<menu_id>")
+def update(menu_id):
+    data = request.get_json()
+    try:
+        ok = update_menu(menu_id, data)
+        if not ok:
+            return jsonify({"error": "Not found"}), 404
+        return jsonify({"updated": True})
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+
+
+@app.delete("/menus/<menu_id>")
+def delete(menu_id):
+    ok = delete_menu(menu_id)
+    if not ok:
+        return jsonify({"error": "Not found"}), 404
+    return jsonify({"deleted": True})
+
+
+@app.post("/menus/<menu_id>/publish")
+def publish(menu_id):
+    menu = get_menu(menu_id)
+    if not menu:
+        return jsonify({"error": "Not found"}), 404
+
+    result = publish_menu(menu)
+    return jsonify(result)
+
+if __name__ == "__main__":
+    app.run(port=6000, debug=True)
