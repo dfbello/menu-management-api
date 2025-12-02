@@ -49,7 +49,12 @@ def publish(menu_id):
     if not menu:
         return jsonify({"error": "Not found"}), 404
 
-    result = publish_menu(menu)
+    prediction_param = request.args.get("prediction")
+    if prediction_param is None:
+        return jsonify({"error": "Missing 'prediction' parameter"}), 400
+    
+    prediction = prediction_param.lower() == "true"
+    result = publish_menu(menu, prediction)
     return jsonify(result)
 
 if __name__ == "__main__":
