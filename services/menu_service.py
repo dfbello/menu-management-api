@@ -13,7 +13,8 @@ def get_menu(menu_id):
     menu = menus_collection.find_one({"_id": ObjectId(menu_id)})
     if not menu:
         return None
-    menu["_id"] = str(menu["_id"])
+    menu["id"] = str(menu["_id"])
+    del menu["_id"]
     return menu
 
 
