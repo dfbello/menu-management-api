@@ -18,6 +18,14 @@ def get_menu(menu_id):
     return menu
 
 
+def get_all_menus():
+    menus = list(menus_collection.find())
+    for menu in menus:
+        menu["id"] = str(menu["_id"])
+        del menu["_id"]
+    return menus
+
+
 def update_menu(menu_id, new_data):
     validate_menu(new_data)
     result = menus_collection.update_one(

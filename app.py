@@ -1,5 +1,5 @@
 from flask import Flask, request, jsonify
-from services.menu_service import create_menu, get_menu, update_menu, delete_menu
+from services.menu_service import create_menu, get_menu, get_all_menus, update_menu, delete_menu
 from services.publisher import publish_menu
 
 app = Flask(__name__)
@@ -13,6 +13,12 @@ def create():
         return jsonify({"menu_id": menu_id}), 201
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
+
+
+@app.get("/menus")
+def list_all():
+    menus = get_all_menus()
+    return jsonify(menus), 200
 
 
 @app.get("/menus/<menu_id>")
