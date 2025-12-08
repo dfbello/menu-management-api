@@ -8,10 +8,12 @@ La **Menu Management API** es un servicio backend que permite gestionar menús d
 - ✅ Crear nuevos menús con validación de esquema
 - ✅ Obtener un menú específico por ID
 - ✅ Obtener todos los menús disponibles
-- ✅ Actualizar menús existentes
+- ✅ Actualizar menús con versionado automático (x.z)
 - ✅ Eliminar menús
+- ✅ Consultar historial completo de versiones
+- ✅ Recuperar versiones específicas de un menú
 - ✅ Publicar menús a APIs externas (Predicción o NLU)
-- ✅ Persistencia de datos en MongoDB
+- ✅ Persistencia de datos en MongoDB con historial de cambios
 
 ---
 
@@ -22,6 +24,55 @@ La **Menu Management API** es un servicio backend que permite gestionar menús d
 **Formato de Datos:** JSON
 
 **Base de Datos:** MongoDB (URI: `mongodb://localhost:27017`, Database: `menus_db`)
+
+---
+
+## Sistema de Versionado (x.z)
+
+La API implementa un sistema automático de versionado para rastrear cambios en los menús:
+
+### Nomenclatura: `x.z`
+- **x (versión mayor)**: Cambios estructurales
+  - Se incrementa cuando se agregan items
+  - Se incrementa cuando se eliminan items
+  - Cuando x aumenta, z se reinicia a 0
+  - Ejemplo: `1.5` → `2.0`
+
+- **z (versión menor)**: Cambios en características
+  - Se incrementa cuando cambian precios
+  - Se incrementa cuando cambian ingredientes
+  - Se incrementa cuando cambian aliases
+  - Se incrementa cuando cambian opciones de modificación
+  - Ejemplo: `1.0` → `1.1` → `1.2`
+
+### Ejemplos de Versionado:
+```
+Menú creado: v1.0 (5 items)
+↓ Cambio de precio en item
+Menú actualizado: v1.1 (5 items, mismo contenido)
+↓ Cambio de ingredientes
+Menú actualizado: v1.2 (5 items, mismo contenido)
+↓ Se agrega un nuevo item
+Menú actualizado: v2.0 (6 items)
+↓ Cambio de precio
+Menú actualizado: v2.1 (6 items)
+↓ Se elimina un item
+Menú actualizado: v3.0 (5 items)
+```
+
+### Almacenamiento de Versiones
+
+Cada versión se guarda en una colección separada (`menus_versions`) con:
+- `version`: Número de versión (ej: "1.0")
+- `created_at`: Timestamp de cuándo se creó
+- `created_by`: Usuario que realizó el cambio
+- Todos los datos del menú en esa versión
+
+Esto permite:
+- 📋 Acceder al historial completo de cambios
+- 🔍 Ver exactamente qué cambió en cada versión
+- ⏮️ Recuperar cualquier versión anterior
+- 📊 Auditoría completa de cambios
 
 ---
 
@@ -201,7 +252,102 @@ La **Menu Management API** es un servicio backend que permite gestionar menús d
 
 ---
 
-### 6. Publicar un Menú
+### 6. Obtener Historial de Versiones
+**Método:** `GET`  
+**Ruta:** `/menus/<menu_id>/history`  
+**Status Code:** `200 OK` o `404 Not Found`
+
+**Descripción:** Retorna todas las versiones de un menú en orden cronológico.
+
+**Parámetros:**
+- `menu_id` (path) - ID único del menú
+
+**Respuesta Exitosa (200):**
+```json
+[
+  {
+    "menu_id": "507f1f77bcf86cd799439011",
+    "version": "1.0",
+    "client_id": "test_client",
+    "franchise_id": "test_store",
+    "locale": "es-CO",
+    "items": [...],
+    "created_at": "2025-12-08T10:30:00.000Z",
+    "created_by": "system"
+  },
+  {
+    "menu_id": "507f1f77bcf86cd799439011",
+    "version": "1.1",
+    "client_id": "test_client",
+    "franchise_id": "test_store",
+    "locale": "es-CO",
+    "items": [...],
+    "created_at": "2025-12-08T11:15:00.000Z",
+    "created_by": "system"
+  },
+  {
+    "menu_id": "507f1f77bcf86cd799439011",
+    "version": "2.0",
+    "client_id": "test_client",
+    "franchise_id": "test_store",
+    "locale": "es-CO",
+    "items": [...],
+    "created_at": "2025-12-08T14:45:00.000Z",
+    "created_by": "system"
+  }
+]
+```
+
+**Respuesta de Error (404):**
+```json
+{
+  "error": "No history found for this menu"
+}
+```
+
+---
+
+### 7. Obtener una Versión Específica
+**Método:** `GET`  
+**Ruta:** `/menus/<menu_id>/versions/<version>`  
+**Status Code:** `200 OK` o `404 Not Found`
+
+**Descripción:** Retorna una versión específica de un menú.
+
+**Parámetros:**
+- `menu_id` (path) - ID único del menú
+- `version` (path) - Número de versión (ej: "1.0", "2.1", etc.)
+
+**Ejemplo de Uso:**
+```
+GET /menus/507f1f77bcf86cd799439011/versions/1.5
+```
+
+**Respuesta Exitosa (200):**
+```json
+{
+  "id": "507f1f77bcf86cd799439011",
+  "menu_id": "507f1f77bcf86cd799439011",
+  "version": "1.5",
+  "client_id": "test_client",
+  "franchise_id": "test_store",
+  "locale": "es-CO",
+  "items": [...],
+  "created_at": "2025-12-08T13:20:00.000Z",
+  "created_by": "system"
+}
+```
+
+**Respuesta de Error (404):**
+```json
+{
+  "error": "Version not found"
+}
+```
+
+---
+
+### 8. Publicar un Menú
 **Método:** `POST`  
 **Ruta:** `/menus/<menu_id>/publish`  
 **Status Code:** `200 OK` o `404 Not Found`
@@ -345,23 +491,38 @@ Ambos reciben el payload:
 ## Ejemplo de Flujo Completo
 
 ```
-1. POST /menus → Crear un nuevo menú
-   Respuesta: { "menu_id": "..." }
+1. POST /menus → Crear un nuevo menú (v1.0)
+   Respuesta: { "menu_id": "507f..." }
 
 2. GET /menus → Obtener todos los menús
-   Respuesta: [{ "id": "...", "client_id": "...", ... }]
+   Respuesta: [{ "id": "...", "version": "1.0", ... }]
 
-3. GET /menus/{menu_id} → Obtener detalles del menú
-   Respuesta: { "id": "...", "client_id": "...", ... }
+3. GET /menus/507f... → Obtener detalles del menú (v1.0)
+   Respuesta: { "id": "...", "version": "1.0", ... }
 
-4. PUT /menus/{menu_id} → Actualizar el menú
+4. PUT /menus/507f... → Cambiar precio (z += 1)
    Respuesta: { "updated": true }
 
-5. POST /menus/{menu_id}/publish?prediction=true → Publicar el menú
+5. GET /menus/507f.../history → Ver historial
+   Respuesta: [
+     { "version": "1.0", "created_at": "...", ... },
+     { "version": "1.1", "created_at": "...", ... }
+   ]
+
+6. GET /menus/507f.../versions/1.0 → Ver versión anterior
+   Respuesta: { "version": "1.0", "items": [...] }
+
+7. PUT /menus/507f... → Agregar item (x += 1, z = 0)
+   Respuesta: { "updated": true }
+
+8. GET /menus/507f... → Obtener menú actualizado (v2.0)
+   Respuesta: { "id": "...", "version": "2.0", ... }
+
+9. POST /menus/507f.../publish?prediction=true → Publicar v2.0
    Respuesta: { "status": "sent", "api_response": {...} }
 
-6. DELETE /menus/{menu_id} → Eliminar el menú
-   Respuesta: { "deleted": true }
+10. DELETE /menus/507f... → Eliminar el menú
+    Respuesta: { "deleted": true }
 ```
 
 ---
