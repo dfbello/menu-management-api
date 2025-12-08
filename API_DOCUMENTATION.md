@@ -130,7 +130,7 @@ Esto permite:
 **Ruta:** `/menus`  
 **Status Code:** `200 OK`
 
-**Descripción:** Retorna una lista con todos los menús creados. Cada menú incluye su ID.
+**Descripción:** Retorna una lista con todos los menús creados. Cada menú incluye su **versión vigente actual** (la más reciente). Para ver el historial completo de versiones de un menú, usa el endpoint `/menus/<menu_id>/history`.
 
 **Respuesta Exitosa:**
 ```json
@@ -140,7 +140,7 @@ Esto permite:
     "client_id": "test_client",
     "franchise_id": "test_store",
     "locale": "es-CO",
-    "version": 1,
+    "version": 1.1,
     "items": [...]
   },
   {
@@ -148,7 +148,7 @@ Esto permite:
     "client_id": "another_client",
     "franchise_id": "another_store",
     "locale": "es-MX",
-    "version": 1,
+    "version": 2.0,
     "items": [...]
   }
 ]
@@ -257,7 +257,7 @@ Esto permite:
 **Ruta:** `/menus/<menu_id>/history`  
 **Status Code:** `200 OK` o `404 Not Found`
 
-**Descripción:** Retorna todas las versiones de un menú en orden cronológico.
+**Descripción:** Retorna **todas las versiones** de un menú (historial completo) en orden cronológico ascendente. Esto incluye tanto la versión vigente como todas las versiones anteriores del menú.
 
 **Parámetros:**
 - `menu_id` (path) - ID único del menú
@@ -267,7 +267,7 @@ Esto permite:
 [
   {
     "menu_id": "507f1f77bcf86cd799439011",
-    "version": "1.0",
+    "version": 1.0,
     "client_id": "test_client",
     "franchise_id": "test_store",
     "locale": "es-CO",
@@ -277,7 +277,7 @@ Esto permite:
   },
   {
     "menu_id": "507f1f77bcf86cd799439011",
-    "version": "1.1",
+    "version": 1.1,
     "client_id": "test_client",
     "franchise_id": "test_store",
     "locale": "es-CO",
@@ -287,7 +287,7 @@ Esto permite:
   },
   {
     "menu_id": "507f1f77bcf86cd799439011",
-    "version": "2.0",
+    "version": 2.0,
     "client_id": "test_client",
     "franchise_id": "test_store",
     "locale": "es-CO",
@@ -312,11 +312,11 @@ Esto permite:
 **Ruta:** `/menus/<menu_id>/versions/<version>`  
 **Status Code:** `200 OK` o `404 Not Found`
 
-**Descripción:** Retorna una versión específica de un menú.
+**Descripción:** Retorna **una versión específica** de un menú desde el historial. Útil para ver cómo era el menú en un punto anterior en el tiempo.
 
 **Parámetros:**
 - `menu_id` (path) - ID único del menú
-- `version` (path) - Número de versión (ej: "1.0", "2.1", etc.)
+- `version` (path) - Número de versión (ej: `1.0`, `1.5`, `2.1`, etc.) como decimal
 
 **Ejemplo de Uso:**
 ```
@@ -326,9 +326,8 @@ GET /menus/507f1f77bcf86cd799439011/versions/1.5
 **Respuesta Exitosa (200):**
 ```json
 {
-  "id": "507f1f77bcf86cd799439011",
   "menu_id": "507f1f77bcf86cd799439011",
-  "version": "1.5",
+  "version": 1.5,
   "client_id": "test_client",
   "franchise_id": "test_store",
   "locale": "es-CO",
@@ -495,33 +494,33 @@ Ambos reciben el payload:
    Respuesta: { "menu_id": "507f..." }
 
 2. GET /menus → Obtener todos los menús
-   Respuesta: [{ "id": "...", "version": "1.0", ... }]
+   Respuesta: [{ "id": "...", "version": 1.0, ... }]
 
-3. GET /menus/507f... → Obtener detalles del menú (v1.0)
-   Respuesta: { "id": "...", "version": "1.0", ... }
+3. GET /menus/507f... → Obtener detalles del menú (v1.0 vigente)
+   Respuesta: { "id": "...", "version": 1.0, ... }
 
-4. PUT /menus/507f... → Cambiar precio (z += 1)
+4. PUT /menus/507f... → Cambiar precio (z += 1, v1.0 → v1.1)
    Respuesta: { "updated": true }
 
-5. GET /menus/507f.../history → Ver historial
+5. GET /menus/507f.../history → Ver TODAS las versiones (historial completo)
    Respuesta: [
-     { "version": "1.0", "created_at": "...", ... },
-     { "version": "1.1", "created_at": "...", ... }
+     { "version": 1.0, "created_at": "...", ... },
+     { "version": 1.1, "created_at": "...", ... }
    ]
 
-6. GET /menus/507f.../versions/1.0 → Ver versión anterior
-   Respuesta: { "version": "1.0", "items": [...] }
+6. GET /menus/507f.../versions/1.0 → Ver versión anterior específica
+   Respuesta: { "version": 1.0, "items": [...] }
 
-7. PUT /menus/507f... → Agregar item (x += 1, z = 0)
+7. PUT /menus/507f... → Agregar item (x += 1, v1.1 → v2.0)
    Respuesta: { "updated": true }
 
-8. GET /menus/507f... → Obtener menú actualizado (v2.0)
-   Respuesta: { "id": "...", "version": "2.0", ... }
+8. GET /menus/507f... → Obtener menú actualizado (v2.0 vigente)
+   Respuesta: { "id": "...", "version": 2.0, ... }
 
-9. POST /menus/507f.../publish?prediction=true → Publicar v2.0
+9. POST /menus/507f.../publish?prediction=true → Publicar v2.0 vigente
    Respuesta: { "status": "sent", "api_response": {...} }
 
-10. DELETE /menus/507f... → Eliminar el menú
+10. DELETE /menus/507f... → Eliminar el menú (y su historial)
     Respuesta: { "deleted": true }
 ```
 
